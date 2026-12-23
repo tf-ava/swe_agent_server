@@ -26,15 +26,17 @@ class TurnResult:
     status: TaskStatus
     message: str | None = None
     pending_turn: dict[str, int] | None = None
+    last_item_id: int = 0
+    steps: int = 0
 
 
 async def run_turn(
     store: AgentStore, config: SessionConfig, sandbox: DockerSandbox,
-    *, project_instructions: str | None = None, on_event: EventCallback | None = None,
+    *, steps: int = 0, project_instructions: str | None = None, on_event: EventCallback | None = None,
 ) -> TurnResult:
-    """API 已保存首条用户消息，直接从这条消息开始本轮。"""
+    """处理补充消息时沿用本轮起点和已用步数。"""
     turn_start_id = await store.get_turn_start_id()
-    return await _run_loop(store, config, sandbox, turn_start_id, project_instructions, on_event)
+    return await _run_loop(store, config, sandbox, turn_start_id, project_instructions, on_event, steps=steps)
 
 
 async def resume_turn(
@@ -54,10 +56,9 @@ async def resume_turn(
 async def _run_loop(
     store: AgentStore, config: SessionConfig, sandbox: DockerSandbox,
     turn_start_id: int, project_instructions: str | None, on_event: EventCallback | None,
-    *, pending: dict[str, int] | None = None, approved: bool | None = None,
+    *, steps: int = 0, pending: dict[str, int] | None = None, approved: bool | None = None,
 ) -> TurnResult:
     calls: deque[ToolCall] = deque()
-    steps = 0
     approved_id = None
     try:
         if pending is not None:
@@ -108,7 +109,7 @@ async def _run_loop(
                 answer = "\n".join(_message_text(item) for item in messages).strip()
                 if not answer:
                     return TurnResult(TaskStatus.FAILED, "模型没有返回回答或工具调用")
-                return TurnResult(TaskStatus.COMPLETED, answer)
+                return TurnResult(TaskStatus.COMPLETED, answer, last_item_id=context.last_item_id, steps=steps)
             if on_event is not None:
                 for item in messages:
                     text = _message_text(item)

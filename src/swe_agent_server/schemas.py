@@ -2,7 +2,7 @@ import re
 from datetime import datetime
 from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, SecretStr, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, Json, SecretStr, StrictBool, StringConstraints, field_validator
 
 from .models import TaskStatus
 
@@ -110,6 +110,19 @@ class TaskInfo(CurrentTask):
     token_usage: int
 
 
+class ApprovalDecision(BaseModel):
+    call_id: str
+    approved: StrictBool
+
+
+class PendingCall(BaseModel):
+    call_id: str
+    name: str
+    # 优先解析为参数对象。格式有误时仍展示原文，用户可以拒绝调用。
+    arguments: Json[dict[str, Any]] | str = Field(union_mode="left_to_right")
+
+
 class TaskDetail(TaskInfo):
     result: str | None
     error: str | None
+    pending_call: PendingCall | None = None

@@ -5,6 +5,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import session_factory
 from ..models import AgentSession, Message, Task
@@ -106,21 +107,24 @@ class AgentStore:
             )
 
     async def load_remaining_calls(self, item_id: int) -> list[StoredItem]:
-        """从待批调用开始，按原顺序读取同一次回复中的工具调用。"""
+        async with session_factory() as db:
+            return await self.remaining_calls(db, item_id)
+
+    async def remaining_calls(self, db: AsyncSession, item_id: int) -> list[StoredItem]:
+        """在当前事务中，从待批调用开始读取同一次回复中的工具调用。"""
         calls = select(Message).where(
             Message.session_id == self.session_id,
             Message.task_id == self.task_id,
             Message.item["type"].astext == "function_call",
         )
-        async with session_factory() as db:
-            first = await db.scalar(calls.where(Message.id == item_id))
-            if first is None or first.response_id is None:
-                raise ValueError("当前任务中找不到指定的工具调用")
-            query = calls.where(
-                Message.response_id == first.response_id, Message.id > item_id
-            ).order_by(Message.id)
-            remaining = await db.scalars(query)
-            return [StoredItem.from_message(row) for row in [first, *remaining]]
+        first = await db.scalar(calls.where(Message.id == item_id))
+        if first is None or first.response_id is None:
+            raise ValueError("当前任务中找不到指定的工具调用")
+        query = calls.where(
+            Message.response_id == first.response_id, Message.id > item_id
+        ).order_by(Message.id)
+        remaining = await db.scalars(query)
+        return [StoredItem.from_message(row) for row in [first, *remaining]]
 
     async def load_summary(self) -> tuple[str | None, int | None, int | None]:
         """返回摘要正文及其覆盖的首尾消息 ID。"""
