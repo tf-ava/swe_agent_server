@@ -17,6 +17,12 @@ class Settings(BaseSettings):
     redis_port: int = 6379
     jwt_secret: SecretStr = Field(min_length=32)
 
+    daily_task_limit: int = Field(default=20, gt=0)
+    active_task_limit: int = Field(default=2, gt=0)
+    messages_per_minute: int = Field(default=30, gt=0)
+
+    worker_concurrency: int = Field(default=4, gt=0)
+
     session_defaults: SessionConfig = Field(default_factory=SessionConfig)
 
     @property

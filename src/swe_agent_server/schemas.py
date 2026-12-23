@@ -1,6 +1,6 @@
 import re
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, SecretStr, StringConstraints, field_validator
 
@@ -21,6 +21,10 @@ class UserInfo(BaseModel):
 
 class CurrentUser(UserInfo):
     created_at: datetime
+    daily_task_limit: int
+    daily_tasks_remaining: int
+    active_task_limit: int
+    active_task_count: int
 
 
 class AccessToken(BaseModel):
@@ -80,3 +84,32 @@ class CurrentTask(BaseModel):
 
 class SessionDetail(SessionInfo):
     current_task: CurrentTask | None = None
+
+
+class MessageCreate(BaseModel):
+    content: Annotated[str, StringConstraints(pattern=r"\S")]
+
+
+class MessageSent(BaseModel):
+    task_id: int
+
+
+class MessageInfo(BaseModel):
+    id: int
+    task_id: int
+    created_at: datetime
+    item: dict[str, Any]
+    output_is_preview: bool
+
+
+class TaskInfo(CurrentTask):
+    session_id: int
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+    token_usage: int
+
+
+class TaskDetail(TaskInfo):
+    result: str | None
+    error: str | None

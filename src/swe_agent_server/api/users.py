@@ -4,9 +4,11 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth import create_access_token, get_current_user, hash_password, verify_password
+from ..config import settings
 from ..database import get_db
 from ..models import User
 from ..schemas import AccessToken, Credentials, CurrentUser, UserInfo
+from ..tasks import task_usage
 
 
 router = APIRouter(tags=["用户"])
@@ -41,6 +43,18 @@ async def login(credentials: Credentials, db: AsyncSession = Depends(get_db)) ->
     return AccessToken(access_token=create_access_token(user.id))
 
 
-@router.get("/users/me", response_model=CurrentUser)
-async def me(user: User = Depends(get_current_user)):
-    return user
+@router.get("/users/me")
+async def me(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> CurrentUser:
+    daily, active = await task_usage(db, user)
+    return CurrentUser(
+        id=user.id,
+        username=user.username,
+        created_at=user.created_at,
+        daily_task_limit=settings.daily_task_limit,
+        daily_tasks_remaining=max(0, settings.daily_task_limit - daily),
+        active_task_limit=settings.active_task_limit,
+        active_task_count=active,
+    )
