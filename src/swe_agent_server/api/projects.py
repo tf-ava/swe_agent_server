@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..auth import get_current_user
 from ..database import get_db
 from ..models import ACTIVE_STATUSES, AgentSession, Project, Task, User
+from ..sandbox import remove_volume
 from ..schemas import ProjectCreate, ProjectInfo
 
 
@@ -64,5 +65,10 @@ async def delete_project(
     )
     if await db.scalar(active_task.exists().select()):
         raise HTTPException(status_code=409, detail="项目中还有未结束的任务，请先取消任务")
+    session_ids = (await db.scalars(
+        select(AgentSession.id).where(AgentSession.project_id == project.id)
+    )).all()
     await db.delete(project)
     await db.commit()
+    for session_id in session_ids:
+        await remove_volume(session_id)

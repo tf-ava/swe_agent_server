@@ -69,27 +69,48 @@ async def mark_enqueue_failed(db: AsyncSession, task_id: int) -> None:
     await db.commit()
 
 
-async def claim_task(db: AsyncSession, task_id: int) -> bool:
-    """只有成功将任务从排队改为运行中的协程才能执行它。"""
+async def claim_task(db: AsyncSession, task_id: int) -> tuple[Task, str, str | None] | None:
+    """领取任务，返回任务、仓库地址和会话首次克隆的提交 ID。"""
     statement = (
         update(Task)
         .where(Task.id == task_id, Task.status == TaskStatus.PENDING)
-        .values(status=TaskStatus.RUNNING, started_at=func.now())
-        .returning(Task.id)
+        .values(status=TaskStatus.RUNNING, started_at=func.coalesce(Task.started_at, func.now()))
+        .returning(Task)
     )
-    claimed = await db.scalar(statement)
+    task = await db.scalar(statement)
+    if task is None:
+        await db.commit()
+        return None
+
+    query = (
+        select(AgentSession.config, Project.repo_url, AgentSession.base_commit)
+        .join(Project)
+        .where(AgentSession.id == task.session_id)
+    )
+    config, repo_url, base_commit = (await db.execute(query)).one()
+    # 审批恢复时沿用任务首次执行的配置。
+    if task.config is None:
+        task.config = config
     await db.commit()
-    return claimed is not None
+    return task, repo_url, base_commit
 
 
-async def finish_task(
-    db: AsyncSession, task_id: int, *, result: str | None = None, error: str | None = None
+async def save_task_result(
+    db: AsyncSession, task_id: int, status: TaskStatus,
+    message: str | None = None, pending_turn: dict[str, int] | None = None,
 ) -> None:
-    status = TaskStatus.FAILED if error is not None else TaskStatus.COMPLETED
+    """保存暂停进度或最终结果。每次审批决定只使用一次。"""
     statement = (
         update(Task)
         .where(Task.id == task_id, Task.status == TaskStatus.RUNNING)
-        .values(status=status, result=result, error=error, finished_at=func.now())
+        .values(
+            status=status,
+            result=message if status == TaskStatus.COMPLETED else None,
+            error=message if status == TaskStatus.FAILED else None,
+            pending_turn=pending_turn,
+            approval_decision=None,
+            finished_at=None if status == TaskStatus.WAITING_APPROVAL else func.now(),
+        )
     )
     await db.execute(statement)
     await db.commit()

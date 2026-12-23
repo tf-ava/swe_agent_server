@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     messages_per_minute: int = Field(default=30, gt=0)
 
     worker_concurrency: int = Field(default=4, gt=0)
+    sandbox_image: str = Field(default="swe-agent-server-tools:dev", min_length=1)
 
     session_defaults: SessionConfig = Field(default_factory=SessionConfig)
 
