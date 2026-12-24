@@ -108,6 +108,8 @@ class TaskInfo(CurrentTask):
     started_at: datetime | None
     finished_at: datetime | None
     token_usage: int
+    result: str | None
+    error: str | None
 
 
 class ApprovalDecision(BaseModel):
@@ -123,6 +125,4 @@ class PendingCall(BaseModel):
 
 
 class TaskDetail(TaskInfo):
-    result: str | None
-    error: str | None
     pending_call: PendingCall | None = None

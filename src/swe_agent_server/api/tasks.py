@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
@@ -66,23 +67,27 @@ async def send_message(
     return MessageSent(task_id=task_id)
 
 
-@router.get("/sessions/{session_id}/messages", response_model=list[MessageInfo])
-async def list_messages(
-    session: AgentSession = Depends(get_user_session),
-    db: AsyncSession = Depends(get_db),
-):
-    query = (
+def visible_messages():
+    return (
         select(
             Message.id, Message.task_id, Message.created_at, Message.item,
             Message.full_output.is_not(None).label("output_is_preview"),
         )
-        .where(
-            Message.session_id == session.id,
-            # 用户消息可以没有 type，只排除模型的推理记录。
-            Message.item["type"].astext.is_distinct_from("reasoning"),
-        )
+        # 用户消息可以没有 type，只排除模型的推理记录。
+        .where(Message.item["type"].astext.is_distinct_from("reasoning"))
         .order_by(Message.id)
     )
+
+
+@router.get("/sessions/{session_id}/messages", response_model=list[MessageInfo])
+async def list_messages(
+    role: Literal["user"] | None = None,
+    session: AgentSession = Depends(get_user_session),
+    db: AsyncSession = Depends(get_db),
+):
+    query = visible_messages().where(Message.session_id == session.id)
+    if role:
+        query = query.where(Message.item["role"].astext == role)
     return (await db.execute(query)).mappings().all()
 
 
@@ -94,7 +99,7 @@ async def list_tasks(
     query = (
         select(
             Task.id, Task.session_id, Task.status, Task.created_at,
-            Task.started_at, Task.finished_at, Task.token_usage,
+            Task.started_at, Task.finished_at, Task.token_usage, Task.result, Task.error,
         )
         .where(Task.session_id == session.id)
         .order_by(Task.id.desc())
@@ -129,6 +134,15 @@ async def get_task(
     if call is not None:
         detail.pending_call = PendingCall.model_validate(call)
     return detail
+
+
+@router.get("/tasks/{task_id}/messages", response_model=list[MessageInfo])
+async def list_task_messages(
+    task: Task = Depends(get_user_task),
+    db: AsyncSession = Depends(get_db),
+):
+    query = visible_messages().where(Message.task_id == task.id)
+    return (await db.execute(query)).mappings().all()
 
 
 async def task_subscription(

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>工作区 · SWE Agent</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/workspace.js"></script>
+</head>
+<body class="workspace">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h6l3 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/></symbol>
+    <symbol id="chat" viewBox="0 0 24 24"><path d="M21 11.5a9 9 0 0 1-9.5 9 10 10 0 0 1-4-.9L3 21l1.3-4.6A9 9 0 1 1 21 11.5Z"/></symbol>
+  </svg>
+  <aside id="sidebar">
+    <div class="brand">
+      <svg viewBox="0 0 36 36" aria-hidden="true">
+        <rect width="36" height="36" rx="10" fill="currentColor"/>
+        <path d="m16 8-10 10 10 10 3-3-7-7 7-7zm4 6 5 5-5 5 3 3 8-8-8-8z" fill="white"/>
+      </svg>
+      SWE Agent
+    </div>
+    <button class="primary" id="add-project"><svg class="icon"><use href="#plus"/></svg>添加项目</button>
+    <h2>我的项目</h2>
+    <nav id="projects" aria-label="项目与会话"></nav>
+    <div class="quota">
+      <div>今日剩余任务 <span id="remaining"></span></div>
+      <progress id="quota" aria-label="今日剩余任务"></progress>
+    </div>
+    <footer>
+      <span id="avatar"></span>
+      <strong id="username"></strong>
+      <button class="icon-button" id="logout" title="退出登录" aria-label="退出登录">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg>
+      </button>
+    </footer>
+  </aside>
+  <main>
+    <header>
+      <button id="menu" class="icon-button" aria-label="切换项目列表" aria-controls="sidebar" aria-expanded="false">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <span id="project-name">工作区</span>
+      <strong id="session-name"></strong>
+      <button id="changes" hidden>
+        <svg class="icon" viewBox="0 0 24 24"><path d="M8 6l-6 6 6 6m8-12 6 6-6 6M14 3l-4 18"/></svg>
+        代码修改
+      </button>
+    </header>
+    <p id="error" class="error" role="alert"></p>
+    <section class="empty" hidden>
+      <svg viewBox="0 0 24 24" class="icon"><use href="#folder"/></svg>
+      <h1></h1>
+      <p></p>
+      <button class="primary"><svg class="icon"><use href="#plus"/></svg><span></span></button>
+    </section>
+    <section id="conversation" aria-label="对话" hidden>
+      <div id="history"></div>
+      <form id="composer">
+        <textarea rows="3" placeholder="描述任务，或补充要求…" aria-label="消息" required></textarea>
+        <div>
+          <span>Enter 发送，Shift + Enter 换行</span>
+          <button class="primary" type="submit">
+            发送
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
+          </button>
+        </div>
+      </form>
+    </section>
+  </main>
+  <template id="live-task">
+    <section class="live-task">
+      <div class="steps"></div>
+      <div class="task-bar">
+        <span role="status"></span>
+        <button class="cancel-task">取消任务</button>
+      </div>
+      <section class="approval" hidden>
+        <strong></strong>
+        <pre></pre>
+        <div class="actions">
+          <button class="reject">拒绝</button>
+          <button class="primary approve">批准</button>
+        </div>
+      </section>
+      <p class="error" role="alert"></p>
+    </section>
+  </template>
+  <template id="project-row">
+    <div>
+      <div class="row">
+        <button class="select" aria-expanded="false">
+          <svg class="icon chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+          <svg class="icon"><use href="#folder"/></svg><span></span>
+        </button>
+        <button class="icon-button add-session" title="新建会话" aria-label="新建会话"><svg class="icon"><use href="#plus"/></svg></button>
+        <button class="icon-button delete" title="删除项目" aria-label="删除项目"><svg class="icon"><use href="#trash"/></svg></button>
+      </div>
+      <div class="sessions" hidden></div>
+    </div>
+  </template>
+  <template id="session-row">
+    <div class="row">
+      <button class="select"><svg class="icon"><use href="#chat"/></svg><span></span></button>
+      <button class="icon-button delete" title="删除会话" aria-label="删除会话"><svg class="icon"><use href="#trash"/></svg></button>
+    </div>
+  </template>
+  <dialog id="create-dialog" aria-labelledby="dialog-title">
+    <form>
+      <h2 id="dialog-title"></h2>
+      <div id="repo">
+        <label for="url">公开 GitHub 仓库地址</label>
+        <input id="url" type="url" placeholder="https://github.com/owner/repo" required>
+      </div>
+      <label for="name"></label>
+      <input id="name">
+      <p class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" id="close">取消</button>
+        <button type="submit" class="primary"></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="patch" aria-labelledby="patch-title">
+    <h2 id="patch-title">会话累计修改</h2>
+    <pre></pre>
+    <form method="dialog" class="actions">
+      <button>关闭</button>
+      <a class="primary" download="changes.patch" hidden>下载补丁</a>
+    </form>
+  </dialog>
+</body>
+</html>

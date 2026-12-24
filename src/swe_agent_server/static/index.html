@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录与注册 · SWE Agent</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/auth.js"></script>
+</head>
+<body class="auth">
+  <main>
+    <div class="brand">
+      <svg viewBox="0 0 36 36" aria-hidden="true">
+        <rect width="36" height="36" rx="10" fill="currentColor"/>
+        <path d="m16 8-10 10 10 10 3-3-7-7 7-7zm4 6 5 5-5 5 3 3 8-8-8-8z" fill="white"/>
+      </svg>
+      SWE Agent
+    </div>
+    <form>
+      <h1>欢迎回来</h1>
+      <p id="subtitle">登录以继续你的编程任务</p>
+      <label for="username">用户名</label>
+      <div class="field">
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-2a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5v2"/></svg>
+        <input id="username" name="username" autocomplete="username" placeholder="请输入用户名" required>
+      </div>
+      <label for="password">密码</label>
+      <div class="field">
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 4v3"/></svg>
+        <input id="password" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required>
+      </div>
+      <p class="error" id="error" role="alert"></p>
+      <button class="primary" type="submit">
+        <span>登录</span>
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+      </button>
+      <p class="switch"><span id="question">还没有账号？</span><button type="button" id="toggle">立即注册</button></p>
+    </form>
+  </main>
+  <aside class="art" aria-hidden="true">
+    <svg viewBox="0 0 600 520" fill="none">
+      <defs>
+        <linearGradient id="edge">
+          <stop stop-color="#87abff"/><stop offset=".5" stop-color="#c5dcff"/><stop offset="1" stop-color="#6591ff"/>
+        </linearGradient>
+        <linearGradient id="glass" x2=".85" y2="1">
+          <stop stop-color="#fff"/><stop offset="1" stop-color="#dae8ff"/>
+        </linearGradient>
+        <linearGradient id="blue" x2=".8" y2="1">
+          <stop stop-color="#74b4ff"/><stop offset=".6" stop-color="#336dff"/><stop offset="1" stop-color="#2742df"/>
+        </linearGradient>
+        <path id="tile" d="M282 90q18-10 36 0l150 84q18 10 0 20l-150 84q-18 10-36 0l-150-84q-18-10 0-20Z"/>
+        <g id="layer">
+          <path d="M123 184v14q0 6 9 10l150 84q18 10 36 0l150-84q9-4 9-10v-14Z" fill="url(#edge)"/>
+          <use href="#tile" fill="url(#glass)" stroke="white" stroke-width="2"/>
+        </g>
+      </defs>
+      <g stroke="#86aaff" stroke-width="1.5" stroke-dasharray="5 6">
+        <path d="M65 150v155l235 132 235-132V150M65 305 300 174l235 131M300 437v65M65 305l-60 34m530-34 60 34"/>
+        <path d="M65 150 300 18l235 132-235 132Z"/>
+      </g>
+      <g class="layers">
+        <use href="#layer" y="130"/>
+        <use href="#layer" y="65"/>
+        <use href="#tile" y="16" fill="#2045dc"/>
+        <path d="M123 184v16l16-5m338-11v16l-16-5" fill="#2045dc"/>
+        <use href="#tile" fill="url(#blue)" stroke="#96c9ff" stroke-width="2"/>
+        <path d="M262 162h-47v28m123 16h47v-28m-100 45 30-78" stroke="white" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <g fill="#fff" stroke="#91afff" stroke-width="2.5">
+        <circle cx="65" cy="305" r="6"/><circle cx="535" cy="305" r="6"/><circle cx="300" cy="437" r="6"/>
+      </g>
+      <g class="badges" fill="url(#glass)" stroke="white" stroke-width="2">
+        <rect x="29" y="114" width="72" height="72" rx="19"/>
+        <rect x="499" y="114" width="72" height="72" rx="19"/>
+      </g>
+      <g stroke="#396cf4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m47 139 11 11-11 11m17 0h16M524 132v30m0-4q22 0 22-15"/>
+        <circle cx="524" cy="167" r="5"/><circle cx="546" cy="138" r="5"/>
+      </g>
+    </svg>
+  </aside>
+</body>
+</html>

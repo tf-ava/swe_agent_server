@@ -4,7 +4,7 @@ swe-agent-server 是一个多用户编程任务平台。用户添加公开的 Gi
 
 ## 1. 整体架构
 
-首版在一台机器上部署，用 Docker Compose 启动服务。API 和 Worker 各运行一个进程，通过 SQLAlchemy 异步访问同一个 PostgreSQL 数据库。
+首版在一台机器上部署。Docker Compose 启动 PostgreSQL 和 Redis。API 和 Worker 分别在宿主机上运行，通过 SQLAlchemy 异步访问同一个 PostgreSQL 数据库。
 
 - FastAPI 处理登录、权限检查、项目和会话管理、消息与任务控制，通过 SSE 向客户端推送进度。
 - Worker 从 Redis Streams 领取任务，控制并发，准备容器和工作目录，调用 Agent。
@@ -126,7 +126,7 @@ RETURNING id;
 - Worker 通过 Agent 回调发布五种进度事件：请求模型（`model_started`）、生成摘要（`summary_started`）、中间回复（`assistant_message`）、开始执行工具（`tool_started`）和执行结果（`tool_finished`）。
 - API 和 Worker 共用任务管理模块。任务状态写入 PostgreSQL 并提交后，该模块向同一频道发布 `task_status_changed`。客户端据此更新页面，按需获取审批详情、最终回复或失败原因。
 
-页面打开或重新连接时，客户端先订阅事件，再通过 API 获取当前状态和历史记录。进度事件不单独保存，断线期间的事件不补发。
+打开会话时，页面先加载用户消息和任务列表。如果有未结束的任务，页面订阅该任务的进度。每次连接建立后，页面都会查询最新任务状态，必要时显示待审批的操作。切换会话或任务结束时关闭连接。网络中断后，页面会尝试重连。进度事件不单独保存，断线期间的事件不补发。
 
 ### 补充消息与审批
 
@@ -162,10 +162,12 @@ Agent 每次请求模型前，从会话历史读取新增消息。结束任务�
 | GET / DELETE | `/projects/{project_id}` | 查看项目 / 删除项目及下属会话 |
 | GET / POST | `/projects/{project_id}/sessions` | 列出项目下的会话 / 创建会话 |
 | GET / DELETE | `/sessions/{session_id}` | 查看会话和当前任务 / 删除会话 |
-| GET / POST | `/sessions/{session_id}/messages` | 查看对话历史 / 发送消息 |
+| GET | `/sessions/{session_id}/messages` | 查看对话历史，添加 `?role=user` 可只查用户消息 |
+| POST | `/sessions/{session_id}/messages` | 发送消息 |
 | GET | `/sessions/{session_id}/patch` | 查看或下载累计代码补丁 |
-| GET | `/sessions/{session_id}/tasks` | 查看任务历史 |
+| GET | `/sessions/{session_id}/tasks` | 查看各轮任务的状态、Token 用量、最终回复和失败原因 |
 | GET | `/tasks/{task_id}` | 查看任务状态、结果和待审批信息 |
+| GET | `/tasks/{task_id}/messages` | 查看指定任务的消息、工具调用和执行结果 |
 | GET | `/tasks/{task_id}/events` | 订阅执行进度 |
 | POST | `/tasks/{task_id}/approval` | 批准或拒绝当前工具调用 |
 | POST | `/tasks/{task_id}/cancel` | 取消任务 |
@@ -177,11 +179,12 @@ Agent 每次请求模型前，从会话历史读取新增消息。结束任务�
 前端使用 HTML、CSS 和原生 JavaScript，由 FastAPI 提供静态文件。
 
 - 登录注册页用于注册和登录。
-- 工作页左侧管理项目和会话，右侧展示对话历史和实时进度。用户可以发送消息、审批工具调用、取消任务、查看和下载代码补丁，也可以查看剩余任务额度。
+- 工作页左侧管理项目和会话，显示今日剩余额度。右侧用于对话、查看实时进度、审批工具调用和取消任务。点击「代码修改」可查看和下载会话的累计补丁。
+- 任务结束后，页面显示用户消息、最终回复、任务状态和 Token 用量。展开某轮的「执行记录」时，才加载该轮的中间回复、工具调用和执行结果。
 
 ## 10. 代码组织
 
-主要代码放在 `src/swe_agent_server/`。下表按职责列出计划使用的文件，开发时按需创建。
+主要代码放在 `src/swe_agent_server/`。
 
 | 文件或目录 | 职责 |
 | --- | --- |
@@ -198,7 +201,7 @@ Agent 每次请求模型前，从会话历史读取新增消息。结束任务�
 | `agent/tools/` | 工具定义、实现和容器内的执行入口 |
 | `static/` | 登录注册页和工作页 |
 
-仓库根目录下的 `docker/Dockerfile` 用于构建工具镜像，`compose.yaml` 用于启动服务，`.env.example` 列出配置项。测试放在 `tests/`。
+`docker/Dockerfile` 用于构建工具镜像，`compose.yaml` 定义 PostgreSQL 和 Redis 服务，`.env.example` 列出配置项。启动步骤见 [README](../README.md)。
 
 ## 11. 开发计划
 
@@ -209,6 +212,8 @@ Agent 每次请求模型前，从会话历史读取新增消息。结束任务�
 **第三阶段已完成。** Worker 已接入 Agent，首次执行任务时克隆仓库，后续任务复用同一会话的 Docker 数据卷。已用真实模型验证 Agent 能在容器内读写文件，并在下一轮沿用对话历史和代码修改。用户可以下载会话的累计补丁，已验证补丁能在原始版本上应用。
 
 **第四阶段已完成。** 实时进度推送和任务控制已通过联调。用户可以通过 SSE 查看任务进度，在运行中补充要求、批准或拒绝工具调用，也可以取消任务。断开连接后，任务会继续执行。
+
+**第五阶段已完成。** 已实现登录注册页和工作页，补充配置示例和启动说明。已用真实模型完成浏览器联调，从登录、添加仓库、提交任务，到查看实时进度、批准文件修改和下载补丁，整个流程运行正常。
 
 | 阶段 | 开发内容 | 完成标准 |
 | --- | --- | --- |
